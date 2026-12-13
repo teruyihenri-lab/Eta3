@@ -1,0 +1,37 @@
+name: Offline Whisper CPP Static CPU Fix
+on:
+  push:
+    branches: [local-video-pipeline-20261214]
+    paths: ['.github/workflows/whisper-cpu-static.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - name: Download official source
+        run: |
+          git clone --depth 1 https://github.com/ggml-org/whisper.cpp.git whisper-src
+          git -C whisper-src rev-parse HEAD > version.txt
+      - name: Compile static native Linux CLI
+        run: |
+          cmake -S whisper-src -B whisper-src/build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_SHARED=OFF -DGGML_CUDA=OFF -DGGML_VULKAN=OFF
+          cmake --build whisper-src/build --config Release -j 4
+          ldd whisper-src/build/bin/whisper-cli
+          cp whisper-src/build/bin/whisper-cli whisper-cli
+          ./whisper-cli --help >/dev/null 2>&1 || true
+      - name: Archive CLI and source license
+        run: |
+          mkdir -p package
+          cp whisper-cli package/
+          cp version.txt package/
+          cp whisper-src/LICENSE package/whisper_LICENSE.txt
+          tar -czf whisper-cpu-static-linux-x86_64.tar.gz package
+          ls -lh whisper-cpu-static-linux-x86_64.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: whisper-static-cpu-offline
+          path: whisper-cpu-static-linux-x86_64.tar.gz
+          retention-days: 7
