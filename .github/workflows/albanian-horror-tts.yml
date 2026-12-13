@@ -1,0 +1,44 @@
+name: Albanian horror narration with free local MMS model
+
+on:
+  push:
+    branches:
+      - tts-audio-lab-20261213
+    paths:
+      - 'tts-lab/albanian_horror_mms.py'
+      - '.github/workflows/albanian-horror-tts.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  albanian:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OMP_NUM_THREADS: '3'
+      HF_HUB_DISABLE_XET: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install system software
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+      - name: Install CPU inference dependencies
+        run: |
+          python -m pip install --no-cache-dir 'torch==2.6.0' --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --no-cache-dir 'transformers==4.46.3' 'numpy<2' soundfile sentencepiece
+      - name: Generate the exact Albanian horror story
+        run: python -u tts-lab/albanian_horror_mms.py
+      - name: Preserve MP3 and validation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: albanian-horror-mms-result
+          path: albanian-tts-results/
+          retention-days: 7
+          if-no-files-found: warn
