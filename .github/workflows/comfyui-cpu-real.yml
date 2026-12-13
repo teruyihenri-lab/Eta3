@@ -42,7 +42,7 @@ jobs:
       - name: Install ComfyUI requirements
         run: |
           python -m pip install --no-cache-dir -r ComfyUI/requirements.txt
-          python -m pip install --no-cache-dir 'huggingface_hub>=0.33,<2'
+          python -m pip install --no-cache-dir 'huggingface_hub>=2.4,<3'
           python -c "import torch; print('torch after requirements',torch.__version__, torch.cuda.is_available())"
       - name: Download real Segmind Tiny-SD image model
         run: |
