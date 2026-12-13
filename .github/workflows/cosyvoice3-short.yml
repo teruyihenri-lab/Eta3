@@ -1,0 +1,32 @@
+name: Short CosyVoice3 Albanian diagnostic
+on:
+  push:
+    branches: [tts-audio-lab-20261213]
+    paths:
+      - 'tts-lab/cosyvoice3_short_test.py'
+      - '.github/workflows/cosyvoice3-short.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          python -m pip install --no-cache-dir 'gradio_client>=1.13,<3' soundfile numpy
+      - name: Short sample
+        run: python -u tts-lab/cosyvoice3_short_test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cosyvoice3-short-albanian-test
+          path: cosyvoice3-full-result/
+          retention-days: 7
+          if-no-files-found: warn
