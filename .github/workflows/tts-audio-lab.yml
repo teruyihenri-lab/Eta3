@@ -1,0 +1,55 @@
+name: TTS real model download and synthesis test
+
+on:
+  push:
+    branches:
+      - tts-audio-lab-20261213
+    paths:
+      - 'tts-lab/**'
+      - '.github/workflows/tts-audio-lab.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tts:
+    name: Test ${{ matrix.engine }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [kitten, chatterbox, qwen]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: System dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg espeak-ng
+          mkdir -p tts-results
+          espeak-ng -w tts-results/reference_raw.wav "Hello there. I am a clear English speaking voice to use as a safe synthetic reference for testing voice synthesis."
+          ffmpeg -y -v error -i tts-results/reference_raw.wav -ar 24000 -ac 1 tts-results/reference.wav
+      - name: Install KittenTTS
+        if: matrix.engine == 'kitten'
+        run: python -m pip install -U kittenml soundfile numpy onnxruntime
+      - name: Install Chatterbox
+        if: matrix.engine == 'chatterbox'
+        run: python -m pip install 'chatterbox-tts' soundfile numpy
+      - name: Install Qwen3
+        if: matrix.engine == 'qwen'
+        run: python -m pip install 'qwen-tts' soundfile numpy accelerate
+      - name: Generate and verify speech
+        run: |
+          python -u tts-lab/smoke_test.py ${{ matrix.engine }}
+      - name: Upload evidence and MP3s
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tts-output-${{ matrix.engine }}
+          path: tts-results/
+          retention-days: 7
+          if-no-files-found: warn
