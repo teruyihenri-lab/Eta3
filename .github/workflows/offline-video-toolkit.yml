@@ -1,0 +1,69 @@
+name: Offline Video Toolkit - PySceneDetect and Whisper CPU
+on:
+  push:
+    branches: [local-video-pipeline-20261214]
+    paths:
+      - '.github/workflows/offline-video-toolkit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Fetch PySceneDetect offline wheel (without duplicate OpenCV)
+        run: |
+          mkdir -p toolkit/python-wheels
+          python -m pip download --only-binary=:all: --no-deps --dest toolkit/python-wheels scenedetect==0.7.4
+          sha256sum toolkit/python-wheels/* > toolkit/PySceneDetect_SHA256.txt
+          ls -lh toolkit/python-wheels
+      - name: Build whisper.cpp CPU native CLI
+        run: |
+          git clone --depth 1 https://github.com/ggml-org/whisper.cpp.git whisper-src
+          git -C whisper-src rev-parse HEAD | tee toolkit/whisper_commit.txt
+          cmake -S whisper-src -B whisper-src/build -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=OFF -DGGML_VULKAN=OFF -DWHISPER_SDL2=OFF
+          cmake --build whisper-src/build --config Release -j 4
+          cp whisper-src/build/bin/whisper-cli toolkit/
+          ldd toolkit/whisper-cli
+      - name: Download multilingual MIT Whisper tiny model
+        run: |
+          python - <<'PY'
+          import urllib.request,os
+          u='https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin'
+          out='toolkit/ggml-tiny.bin'
+          urllib.request.urlretrieve(u,out)
+          print('MODEL_BYTES',os.path.getsize(out))
+          assert os.path.getsize(out)>70000000
+          PY
+          sha256sum toolkit/ggml-tiny.bin > toolkit/Whisper_model_SHA256.txt
+      - name: Package native dependencies and licenses
+        run: |
+          mkdir -p toolkit/licenses
+          cp whisper-src/LICENSE toolkit/licenses/whisper_CPP_MIT.txt
+          cp whisper-src/models/README.md toolkit/whisper_models_README.md
+          cp whisper-src/build/src/libwhisper.so* toolkit/ 2>/dev/null || true
+          cp whisper-src/build/ggml/src/libggml*.so* toolkit/ 2>/dev/null || true
+          cp whisper-src/build/ggml/src/ggml-cpu/libggml-cpu.so* toolkit/ 2>/dev/null || true
+          cat > toolkit/README.md <<'TXT'
+          Local video toolkit:
+          - PySceneDetect 0.7.4 wheel; BSD 3 Clause.
+          - whisper.cpp CLI CPU and ggml-tiny multilingual checkpoint.
+          - No accounts, API, cloud runtime or generation quotas.
+          Install PySceneDetect: python -m pip install --no-deps python-wheels/scenedetect*.whl
+          For whisper-cli put shared objects into a library search path, then run:
+             whisper-cli -m ggml-tiny.bin -f example.wav -l en -osrt -of captions
+          NOTE: tiny multilingual has limited Albanian accuracy; English is preferred for planned videos.
+          TXT
+          tar -czf toolkit-cpu-native.tar.gz toolkit
+          ls -lh toolkit-cpu-native.tar.gz
+      - name: Upload source, model and wheels
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-video-CPU-toolkit
+          path: toolkit-cpu-native.tar.gz
+          retention-days: 7
