@@ -1,0 +1,34 @@
+name: Full Albanian CosyVoice3 horror synthesis
+on:
+  push:
+    branches: [tts-audio-lab-20261213]
+    paths:
+      - 'tts-lab/cosyvoice3_albanian_full.py'
+      - '.github/workflows/cosyvoice3-albanian-full.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  full-horror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install audio and free Hugging Face client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          python -m pip install --no-cache-dir 'gradio_client>=1.13,<3' soundfile numpy
+      - name: Full Albanian CosyVoice3 audio generation
+        run: python -u tts-lab/cosyvoice3_albanian_full.py
+      - name: Preserve generated MP3 and exact report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cosyvoice3-albanian-full-audio-or-error
+          path: cosyvoice3-full-result/
+          retention-days: 7
+          if-no-files-found: warn
