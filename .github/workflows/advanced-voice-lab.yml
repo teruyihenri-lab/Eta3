@@ -1,0 +1,59 @@
+name: Advanced cinematic TTS open weight test
+
+on:
+  push:
+    branches:
+      - tts-audio-lab-20261213
+    paths:
+      - 'advanced-voice-lab/**'
+      - '.github/workflows/advanced-voice-lab.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  voice:
+    name: Generate ${{ matrix.engine }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [qwen-voice-design, chatterbox-v3]
+    env:
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
+      HF_HUB_ENABLE_HF_TRANSFER: '0'
+      HF_HUB_DISABLE_XET: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: System dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg espeak-ng
+          df -h .
+          free -h
+      - name: Install Torch CPU
+        run: python -m pip install --no-cache-dir 'torch==2.6.0' 'torchaudio==2.6.0' --index-url https://download.pytorch.org/whl/cpu
+      - name: Install Qwen3 VoiceDesign
+        if: matrix.engine == 'qwen-voice-design'
+        run: python -m pip install --no-cache-dir qwen-tts soundfile numpy accelerate
+      - name: Install Chatterbox V3
+        if: matrix.engine == 'chatterbox-v3'
+        run: |
+          python -m pip install --no-cache-dir chatterbox-tts soundfile numpy
+          python -m pip install --no-deps --force-reinstall 'git+https://github.com/resemble-ai/chatterbox.git@master'
+      - name: Download weights, synthesize, and verify audio
+        run: python -u advanced-voice-lab/advanced_voice.py ${{ matrix.engine }}
+      - name: Upload real MP3 or failure report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: advanced-tts-${{ matrix.engine }}
+          path: advanced-voice-results/
+          retention-days: 7
+          if-no-files-found: warn
