@@ -1,0 +1,76 @@
+name: Offline ComfyUI Dependencies Python313
+on:
+  push:
+    branches: [tts-audio-lab-20261213]
+    paths: ['.github/workflows/comfyui-offline-python313.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Fetch CPU-only compatible missing Python packages
+        run: |
+          mkdir -p wheels
+          python -m pip download --only-binary=:all: --dest wheels             'transformers>=4.50.3' 'tokenizers>=0.13.3'             'comfyui-frontend-package==1.61.17' 'comfyui-workflow-templates==0.11.134' 'comfyui-embedded-docs==0.5.19'             'torchsde' 'alembic' 'SQLAlchemy>=2.0.0' 'comfy-aimdo==0.6.2'             'comfy-kitchen==0.2.43' 'simpleeval>=1.0.0' 'blake3' 'av>=17.1.0' 'spandrel' 'kornia'             'pydantic-settings~=2.0'             'huggingface_hub>=2.4,<3'             2>&1 | tee wheels-download.log
+          du -sh wheels
+          ls -lh wheels | tail -50
+      - name: Build offline wheel ZIP shards
+        if: always()
+        run: |
+          python - <<'PY'
+          import tarfile,os
+          os.makedirs('wheel-artifacts',exist_ok=True)
+          with tarfile.open('wheel-artifacts/comfyui-python313-wheels.tar.gz','w:gz') as f:
+            if os.path.isdir('wheels'): f.add('wheels')
+            if os.path.exists('wheels-download.log'):f.add('wheels-download.log')
+          PY
+          mkdir -p wheel-parts
+          split -b 42m -d -a 2 wheel-artifacts/comfyui-python313-wheels.tar.gz wheel-parts/part-
+          sha256sum wheel-artifacts/comfyui-python313-wheels.tar.gz > wheel-parts/checksum.txt
+          ls -lh wheel-parts
+      - name: wheel part 0
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: comfy-python313-wheels-00, path: wheel-parts/part-00, retention-days: 7, if-no-files-found: ignore}
+      - name: wheel part 1
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: comfy-python313-wheels-01, path: wheel-parts/part-01, retention-days: 7, if-no-files-found: ignore}
+      - name: wheel part 2
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: comfy-python313-wheels-02, path: wheel-parts/part-02, retention-days: 7, if-no-files-found: ignore}
+      - name: wheel part 3
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: comfy-python313-wheels-03, path: wheel-parts/part-03, retention-days: 7, if-no-files-found: ignore}
+      - name: wheel part 4
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: comfy-python313-wheels-04, path: wheel-parts/part-04, retention-days: 7, if-no-files-found: ignore}
+      - name: wheel part 5
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: comfy-python313-wheels-05, path: wheel-parts/part-05, retention-days: 7, if-no-files-found: ignore}
+      - name: wheel part 6
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: comfy-python313-wheels-06, path: wheel-parts/part-06, retention-days: 7, if-no-files-found: ignore}
+      - name: wheel part 7
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: comfy-python313-wheels-07, path: wheel-parts/part-07, retention-days: 7, if-no-files-found: ignore}
+      - name: wheel part 8
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: comfy-python313-wheels-08, path: wheel-parts/part-08, retention-days: 7, if-no-files-found: ignore}
+      - name: wheel checksum
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: comfy-python313-wheels-checksum, path: wheel-parts/checksum.txt, retention-days: 7, if-no-files-found: ignore}
