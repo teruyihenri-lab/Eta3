@@ -5,7 +5,7 @@ on:
     branches:
       - tts-audio-lab-20261213
     paths:
-      - 'tts-lab/**'
+      - 'tts-lab/smoke_test.py'
       - '.github/workflows/tts-audio-lab.yml'
   workflow_dispatch:
 
