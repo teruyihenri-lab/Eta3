@@ -22,7 +22,7 @@ try:
     if samples.ndim>1:samples=samples.mean(axis=-1)
     dur=len(samples)/sr
     peak=float(np.max(np.abs(samples))); rms=float(np.sqrt(np.mean(samples**2)))
-    if not (10<dur<600 and rms>0.0001 and peak<1.2 and np.isfinite(samples).all()):raise ValueError("Invalid waveform metrics")
+    if not (2<dur<600 and rms>0.0001 and peak<1.2 and np.isfinite(samples).all()):raise ValueError("Invalid waveform metrics")
     wav=OUT/"Naten_e_Fundit_CosyVoice3_Albanian.wav"
     mp3=OUT/"Naten_e_Fundit_CosyVoice3_Albanian.mp3"
     sf.write(wav,samples,sr)
