@@ -1,0 +1,32 @@
+name: Video V5 Motion Canvas Offline Dependency Audit
+on:
+  push:
+    branches: [local-video-pipeline-20261214]
+    paths: ['.github/workflows/video-v5-motion-canvas.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Motion Canvas npm components
+        run: |
+          mkdir -p motion-canvas
+          cd motion-canvas
+          printf '{"name":"video-local-motion-canvas","version":"1.0.0","private":true,"type":"module","scripts":{"test":"node test.mjs"},"dependencies":{"@motion-canvas/2d":"latest","@motion-canvas/core":"latest","@motion-canvas/vite-plugin":"latest","vite":"latest"}}\n' > package.json
+          npm install --no-audit --no-fund
+          node -e "import('@motion-canvas/core').then(m=>console.log('MOTION_CANVAS_CORE_OK',Object.keys(m).length))"
+          node -e "import('@motion-canvas/2d').then(m=>console.log('MOTION_CANVAS_2D_OK',Object.keys(m).length))"
+          npm ls --depth=0
+          tar -czf ../motion-canvas-node22-dependencies.tar.gz node_modules package-lock.json package.json
+          ls -lh ../motion-canvas-node22-dependencies.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video-v5-motion-canvas-node22
+          path: motion-canvas-node22-dependencies.tar.gz
+          retention-days: 7
