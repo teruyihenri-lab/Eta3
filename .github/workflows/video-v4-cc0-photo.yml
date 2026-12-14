@@ -1,0 +1,53 @@
+name: Video V4 CC0 Real Photo Evidence
+on:
+  push:
+    branches: [local-video-pipeline-20261214]
+    paths: ['.github/workflows/video-v4-cc0-photo.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  retrieve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch and verify a single Openverse CC0 catalog photo
+        run: |
+          python - <<'PY'
+          import json,hashlib,io,os,urllib.request,urllib.parse
+          from pathlib import Path
+          from PIL import Image,ImageFile
+          base=Path('sample_asset');base.mkdir(exist_ok=True)
+          ua={'User-Agent':'LocalVideoEvidenceResearch/1.0 (CC0 asset source and attribution verification)'}
+          endpoint='https://api.openverse.org/v1/images/?q=python+source+code&license=cc0&page_size=10'
+          request=urllib.request.Request(endpoint,headers=ua)
+          with urllib.request.urlopen(request,timeout=22) as r: payload=json.load(r)
+          items=payload.get('results',[])
+          print('candidate_items',len(items))
+          errors=[]
+          for x in items[:10]:
+           try:
+            if x.get('license','').lower()!='cc0':continue
+            u=x.get('url','')
+            if not u.startswith('https://'):continue
+            with urllib.request.urlopen(urllib.request.Request(u,headers=ua),timeout=15) as resp:
+             data=resp.read(6_000_001)
+            if len(data)>6_000_000:continue
+            im=Image.open(io.BytesIO(data));im.verify()
+            im=Image.open(io.BytesIO(data)).convert('RGB')
+            if min(im.size)<320:continue
+            im.thumbnail((1200,1200))
+            im.save(base/'sample_cc0_photo.jpg',quality=87)
+            blob=(base/'sample_cc0_photo.jpg').read_bytes()
+            info={'title':x.get('title'),'creator':x.get('creator'),'license':'CC0-1.0','license_url':'https://creativecommons.org/publicdomain/zero/1.0/','source_url':x.get('foreign_landing_url'),'image_url':u,'local_path':'assets/sample_cc0_photo.jpg','sha256':hashlib.sha256(blob).hexdigest(),'reviewed_by_human':False,'attribution':x.get('attribution'),'note':'Catalog search only. Human visual/context review remains mandatory before publication.'}
+            (base/'asset_provenance.json').write_text(json.dumps(info,indent=2))
+            print('PHOTO_PASS',im.size,info['source_url']);break
+           except Exception as e:errors.append(str(e)[:200])
+          else:
+           (base/'errors.json').write_text(json.dumps(errors,indent=2));raise RuntimeError('No CC0 photo retrieved and verified')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video-v4-cc0-photo-with-provenance
+          path: sample_asset/
+          retention-days: 7
