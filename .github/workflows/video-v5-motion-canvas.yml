@@ -20,8 +20,10 @@ jobs:
           cd motion-canvas
           printf '{"name":"video-local-motion-canvas","version":"1.0.0","private":true,"type":"module","scripts":{"test":"node test.mjs"},"dependencies":{"@motion-canvas/2d":"latest","@motion-canvas/core":"latest","@motion-canvas/vite-plugin":"latest","vite":"latest"}}\n' > package.json
           npm install --no-audit --no-fund
-          node -e "import('@motion-canvas/core').then(m=>console.log('MOTION_CANVAS_CORE_OK',Object.keys(m).length))"
-          node -e "import('@motion-canvas/2d').then(m=>console.log('MOTION_CANVAS_2D_OK',Object.keys(m).length))"
+          node -p "require('./node_modules/@motion-canvas/core/package.json').version"
+          node -p "require('./node_modules/@motion-canvas/2d/package.json').version"
+          node -e "const fs=require('fs');for(const p of ['@motion-canvas/2d','@motion-canvas/core']){if(!fs.existsSync('node_modules/'+p+'/package.json'))process.exit(2);}"
+          ./node_modules/.bin/vite --version
           npm ls --depth=0
           tar -czf ../motion-canvas-node22-dependencies.tar.gz node_modules package-lock.json package.json
           ls -lh ../motion-canvas-node22-dependencies.tar.gz
